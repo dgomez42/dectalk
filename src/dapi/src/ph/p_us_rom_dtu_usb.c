@@ -1,9 +1,6 @@
 /*
  * p_us_rom_dtu_usb.c
- *
- * DECtalk USB firmware v2.13 ROM (DTUUSENG.BIN)
- * Distinct American accent tuned for the USB hardware DAC.
- * Base structure: 4.3, phoneme targets from DTU firmware.
+ * DECtalk USB v2.13 firmware ROM
  */
 
 short us_inhdr[] = {

@@ -1,7 +1,6 @@
 /*
  * p_us_rom_464.c
- * Fonix 4.64 October 2005 US ROM
- * Base: 4.3 structure
+ * 4.64 October 2005 standalone
  */
 
 short us_inhdr[] = {
