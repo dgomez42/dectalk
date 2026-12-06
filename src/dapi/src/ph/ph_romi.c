@@ -1,10 +1,10 @@
  /* 
  ********************************************************************************************
  *
- *                           Copyright ï¿½
- *	  Copyright ï¿½ 2002 Fonix Corporation. All rights reserved.
- *	  Copyright ï¿½ 2000, 2001 Force Computers, Inc., a Solectron Company. All rights reserved.
- *    ï¿½ Digital Equipment Corporation 1996, 1997. All rights reserved.
+ *                           Copyright ©
+ *	  Copyright © 2002 Fonix Corporation. All rights reserved.
+ *	  Copyright © 2000, 2001 Force Computers, Inc., a Solectron Company. All rights reserved.
+ *    © Digital Equipment Corporation 1996, 1997. All rights reserved.
  *
  *    Restricted Rights: Use, duplication, or disclosure by the U.S.
  *    Government is subject to restrictions as set forth in subparagraph
@@ -116,6 +116,8 @@
 #include "p_us_rom_50_r2_mal_both.c"
 #elif defined(VOICE_ROM_FONIX_DEC05_MAL)
 #include "p_us_rom_fonix_dec05_mal_both.c"
+#elif defined(VOICE_ROM_DT499)
+#include "p_us_rom_dt499.c"
 #elif defined(VOICE_ROM_BETA5)
 #include "p_us_rom.c"
 #else

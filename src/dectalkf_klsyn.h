@@ -244,6 +244,12 @@ LANGUAGE	VDEF_FILE	TUNING UP	VDEF_FILE	TUNING UP
 // changes which make it sound more like 4.4 (only works when CHANGES_AFTER_43 is not defined!)
 //#define CHANGES_FOR_V44
 
+// DT499: the restored US English DECtalk 4.99 voice (opt-in). Turns on, for US English only:
+//   the restored US phoneme tables (VOICE_ROM_DT499), the user-guide voice definitions (VDF_DT499),
+//   4.0-style intonation, f0 drawing and duration rules, classic amplitudes and the 4.41 source tilt,
+//   and the output peak limiter. See src/docs/DT499.md.
+//#define DT499
+
 // Use old intonation and timing code, still work in progress
 #define OLD_INTONATION_AND_TIMING
 
@@ -277,7 +283,11 @@ LANGUAGE	VDEF_FILE	TUNING UP	VDEF_FILE	TUNING UP
 //#define VDF_DECTALKEXPRESS_43
 //#define VDF_DECTALK_44
 //#define VDF_DECTALK_41
+#ifdef DT499
+#define VDF_DT499
+#else
 #define VDF_DECTALK_43
+#endif
 
 // Which voice rom to use
 // VOICE_ROM_BETA5 -> voice rom generated from 88_mal and 88_fem
@@ -293,7 +303,11 @@ LANGUAGE	VDEF_FILE	TUNING UP	VDEF_FILE	TUNING UP
 //#define VOICE_ROM_1996
 //#define VOICE_ROM_DECTALK_41
 //#define VOICE_ROM_DECTALK_43
+#ifdef DT499
+#define VOICE_ROM_DT499
+#else
 #define VOICE_ROM_DECTALK_1996M_43F
+#endif
 
 #if defined(VOICE_ROM_1997) || defined(VOICE_ROM_1996) || defined(VOICE_ROM_DECTALK_41) || defined(VOICE_ROM_DECTALK_43) || defined(VOICE_ROM_DECTALK_1996M_43F) || defined(VOICE_ROM_DTC_03_03JAN89)
 // Decrease /s, z/ amplification in VOICE_ROM_1996/7

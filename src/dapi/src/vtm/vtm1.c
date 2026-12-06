@@ -239,6 +239,10 @@ S16 CompGainIncrement = 5; // per-sample gain increase
 
 #define MAX_TRIGGER         16000
 
+#ifdef DT499
+#define SAT16(x) ((S16)((x) > 32767 ? 32767 : ((x) < -32768 ? -32768 : (x))))
+#endif
+
 /**********************************************************************/
 /*  Function prototypes                                               */
 /**********************************************************************/
@@ -1384,6 +1388,27 @@ by 3 db by simply limiting peak excursions whwen they occur */
 	    pVtm_t->iwave[ns] = sabs;
 		}
 	}
+#elif defined(DT499)
+	/* restored 4.99 voice: a peak limiter in place of the hard clip. Above full scale the gain drops
+	   just enough and then recovers slowly (2/4096 per sample); below full scale the output is the
+	   same as the clip-to-16383-times-2 below. */
+	{
+		S32 mag, g;
+		if ( out > 0x3ffff )  out = 0x3ffff;
+		if ( out < -0x3ffff ) out = -0x3ffff;
+		out += out;
+		mag = out < 0 ? -out : out;
+		g = pVtm_t->limiter_gain + 2;
+		if ( g > 4096 ) g = 4096;
+		if ( mag > 0x7ffe )
+		{
+			S32 q = (S32)( 0x7ffe000UL / (U32)mag );
+			if ( q < g ) g = q;
+		}
+		pVtm_t->limiter_gain = g;
+		out = ( out * g ) >> 12;
+		pVtm_t->iwave[ns] = SAT16( out );
+	}
 #else //COMPRESSION
     if ( out > 16383 )
 		out = 16383;
@@ -1550,6 +1575,9 @@ void read_speaker_definition(LPTTS_HANDLE_T phTTS)
 	   10/96 eab this filter parameter needs to be zeroed also */
 	pVtm_t->one_minus_decay = 0;
 	pVtm_t->rampdown = 0;
+#ifdef DT499
+	pVtm_t->limiter_gain = 4096;
+#endif
 
 	pVtm_t->avlind = 0;		// tek 08oct96
 	pVtm_t->voice0 = 0;		// tek 08oct96

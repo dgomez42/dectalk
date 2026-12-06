@@ -242,8 +242,15 @@ S32 d2pole_cf123( PVTM_T pVtm_t,
 #else
   if ( frequency >= 9000 || bandwidth > 9900 ) {
 #endif
+#if defined(DT499) && ((PC_SAMPLE_RATE == 11025) || (PC_SAMPLE_RATE == 10000))
+    /* restored 4.99 voice: zap to 5000/2500 Hz (the 10 kHz-unit value the restored engine uses)
+       rather than to uiSampleRate/2 and /4 */
+    frequency = 5000;
+    bandwidth = 2500;
+#else
     frequency = pKsd_t->uiSampleRate >> 1;
     bandwidth = pKsd_t->uiSampleRate >> 2;
+#endif
   }
 
   /********************************************************************/

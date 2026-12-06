@@ -682,6 +682,9 @@ S16 rampdown;
 	short					VOT_speed;
 	short					EndOfPhrase_Spread;
 	short					Tiltm;
+#ifdef DT499
+	S32						limiter_gain;	/* restored 4.99 voice: output peak limiter gain, Q12 */
+#endif
 
 
 } VTM_T,*PVTM_T, **PPVTM_T;
