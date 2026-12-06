@@ -116,6 +116,8 @@
 #include "p_us_rom_50_r2_mal_both.c"
 #elif defined(VOICE_ROM_FONIX_DEC05_MAL)
 #include "p_us_rom_fonix_dec05_mal_both.c"
+#elif defined(VOICE_ROM_DT499_43F)
+#include "p_us_rom_dt499_43f.c"
 #elif defined(VOICE_ROM_DT499)
 #include "p_us_rom_dt499.c"
 #elif defined(VOICE_ROM_BETA5)

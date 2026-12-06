@@ -248,7 +248,7 @@ LANGUAGE	VDEF_FILE	TUNING UP	VDEF_FILE	TUNING UP
 //   the restored US phoneme tables (VOICE_ROM_DT499), the user-guide voice definitions (VDF_DT499),
 //   4.0-style intonation, f0 drawing and duration rules, classic amplitudes and the 4.41 source tilt,
 //   and the output peak limiter. See src/docs/DT499.md.
-//#define DT499
+#define DT499
 
 // Use old intonation and timing code, still work in progress
 #define OLD_INTONATION_AND_TIMING
@@ -305,6 +305,8 @@ LANGUAGE	VDEF_FILE	TUNING UP	VDEF_FILE	TUNING UP
 //#define VOICE_ROM_DECTALK_43
 #ifdef DT499
 #define VOICE_ROM_DT499
+// DECtalk PC 4.0 male with the DECtalk 4.3 female (comment out for the 4.0 tables for both)
+#define VOICE_ROM_DT499_43F
 #else
 #define VOICE_ROM_DECTALK_1996M_43F
 #endif

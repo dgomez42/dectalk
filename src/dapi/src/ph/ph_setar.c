@@ -170,6 +170,9 @@ extern const short fr_malamp[];
 #endif
 
 extern const short us_femloc[];
+#ifdef VOICE_ROM_DT499_43F
+extern const short us_femplocu[];
+#endif
 extern const short us_femdip[];
 extern const short us_femtar[];
 extern const short us_femamp[];
