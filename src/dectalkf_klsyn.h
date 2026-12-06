@@ -307,6 +307,8 @@ LANGUAGE	VDEF_FILE	TUNING UP	VDEF_FILE	TUNING UP
 #define VOICE_ROM_DT499
 // DECtalk PC 4.0 male with the DECtalk 4.3 female (comment out for the 4.0 tables for both)
 #define VOICE_ROM_DT499_43F
+// Sung notes tuned exactly to A = 440 equal temperament, glides sliding pulse by pulse (ph/ph_sing_a440.h)
+#define DT499_SING
 #else
 #define VOICE_ROM_DECTALK_1996M_43F
 #endif

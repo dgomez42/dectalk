@@ -239,6 +239,11 @@ S16 CompGainIncrement = 5; // per-sample gain increase
 
 #define MAX_TRIGGER         16000
 
+#ifdef DT499_SING
+/* exact sung pitch periods (ph/ph_sing_a440.h): OUT_SF (word 20) carries the period fraction in
+ * sixteenths of a quarter sample; 0x100 = sung frame, 0x200 = slide the period through the frame */
+#define OUT_SF_WORD 20
+#endif
 #ifdef DT499
 #define SAT16(x) ((S16)((x) > 32767 ? 32767 : ((x) < -32768 ? -32768 : (x))))
 #endif
@@ -441,6 +446,20 @@ overhead fixing it here is just as functional as in PH but a lot safer and easie
 
     break;
   }
+#ifdef DT499_SING
+  /* while singing the period goes in exactly, with the rate change's rounding; speech as before */
+  pVtm_t->sing_t0frac = 0; pVtm_t->sing_glide = 0; pVtm_t->sing_prev = pVtm_t->sing_tot; pVtm_t->sing_tot = 16L * T0inS4;
+  if ( variabpars[OUT_SF_WORD] != 0 )
+  {
+    S32 tot = 16L * variabpars[OUT_T0] + (variabpars[OUT_SF_WORD] & 15);
+    if ( pVtm_t->uiSampleRateChange == SAMPLE_RATE_INCREASE ) tot = ( (S32)pVtm_t->rate_scale * tot + 8192 ) >> 14;
+    else if ( pVtm_t->uiSampleRateChange == SAMPLE_RATE_DECREASE ) tot = ( (S32)pVtm_t->rate_scale * tot ) >> 15;
+    T0inS4 = (S16)(tot >> 4);
+    pVtm_t->sing_t0frac = tot & 15;
+    pVtm_t->sing_tot = tot;
+    pVtm_t->sing_glide = (variabpars[OUT_SF_WORD] & 0x200) != 0;
+  }
+#endif
 
   /********************************************************************/
   /*  Scale F1inHZ, F2inHZ, and F3inHZ up or down in frequency        */
@@ -818,6 +837,15 @@ overhead fixing it here is just as functional as in PH but a lot safer and easie
 	
 #else
 	pVtm_t->T0 = T0inS4;
+#ifdef DT499_SING
+	if ( pVtm_t->sing_glide && pVtm_t->sing_prev > 0 )
+	{	/* glide: this pulse's period slides from last frame's to this frame's, the fraction carries */
+		S32 ti = pVtm_t->sing_prev + ( (pVtm_t->sing_tot - pVtm_t->sing_prev) * (S32)ns ) / (S32)pVtm_t->uiNumberOfSamplesPerFrame, q;
+		pVtm_t->sing_t0acc += ti; q = pVtm_t->sing_t0acc >> 4; pVtm_t->sing_t0acc -= q << 4; pVtm_t->T0 = (S16)q;
+	}
+	else
+	{ S32 q; pVtm_t->sing_t0acc += pVtm_t->sing_t0frac; q = pVtm_t->sing_t0acc >> 4; pVtm_t->sing_t0acc -= q << 4; pVtm_t->T0 += (S16)q; }
+#endif
 	      /*  more than 1 period in cur frame.    */
 #ifndef CHANGES_AFTER_V43
 	pVtm_t->T0 += frac4mul( pVtm_t->t0jitr, pVtm_t->T0 ); /*  Add jitter, if any.        */

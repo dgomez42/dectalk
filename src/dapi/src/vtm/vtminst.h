@@ -685,6 +685,10 @@ S16 rampdown;
 #ifdef DT499
 	S32						limiter_gain;	/* restored 4.99 voice: output peak limiter gain, Q12 */
 #endif
+#ifdef DT499_SING
+	S32						sing_t0frac, sing_t0acc, sing_tot, sing_prev;	/* exact sung periods: sixteenths of a quarter sample */
+	int						sing_glide;	/* slide the period through this frame */
+#endif
 
 
 } VTM_T,*PVTM_T, **PPVTM_T;
