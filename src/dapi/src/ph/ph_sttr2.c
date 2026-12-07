@@ -164,8 +164,8 @@ static short setloc (LPTTS_HANDLE_T phTTS,
 		else
 		{
 			pDph_t->p_locus = (short *)us_femloc;	   	
-#ifdef VOICE_ROM_DT499_43F
-			/* 4.0 male + 4.3 female: the 4.3 female loci have their own pointers */
+#ifdef US_FEM_POINTERS
+			/* female tables from another version: their loci have their own pointers */
 			ploc = us_femplocu[(fonobst & PVALUE) + (US_TOT_ALLOPHONES * (sontyx - 1))];
 #endif
 		}

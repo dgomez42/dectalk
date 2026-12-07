@@ -1,0 +1,72 @@
+name: Release
+
+# Push a tag such as v4.99-classic-1 to build Linux and Windows (32- and 64-bit) and publish them
+# as a GitHub release with the US English dictionary and the docs.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    name: Linux x86_64
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential libpulse-dev unzip
+      - name: Build
+        working-directory: src
+        run: |
+          autoreconf -si
+          ./configure
+          make -j"$(nproc)"
+      - name: Package
+        run: tar -czf dectalk-linux-x86_64.tar.gz -C dist .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dectalk-linux-x86_64.tar.gz
+
+  windows:
+    name: Windows (IA32 and AMD64)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v1.1
+      - name: Build
+        shell: cmd
+        run: devops\vs2022\dt_buildall.bat
+      - name: Copy files
+        shell: cmd
+        run: devops\vs2022\dt_copyfiles.bat
+      - name: Package
+        shell: pwsh
+        run: Compress-Archive -Path dist\* -DestinationPath dectalk-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dectalk-windows.zip
+
+  release:
+    name: Publish release
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            assets/linux/dectalk-linux-x86_64.tar.gz
+            assets/windows/dectalk-windows.zip
+          body_path: src/docs/RELEASE_NOTES.md
+          fail_on_unmatched_files: true

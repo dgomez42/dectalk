@@ -6,7 +6,7 @@
  * onset/offset types, place, features, male formant targets, diphthongs, amplitudes and loci, f0 stress and
  * phrase-position tables), with the female formant targets, diphthongs, amplitudes and loci taken from
  * p_us_rom_dectalk43.c (DECtalk 4.3). The 4.3 female loci are laid out differently from the 4.0 male ones,
- * so they come with their own locus pointers (us_femplocu, used by ph_sttr2.c for female voices).
+ * so they come with their own pointer tables (us_femplocu in ph_sttr2.c, us_femptram in p_us_st0/1.c).
  */
 
 #ifndef DEC_SZ
@@ -519,6 +519,15 @@ short us_femloc[] = {
 	370, 33, 35, 1650, 60, 35, 2350, 50, 45,
 	370, 33, 45, 1650, 30, 80, 2390, 50, 50,
 	370, 33, 40, 1600, 30, 80, 2300, 50, 80,
+};
+
+/* Amplitude pointers for the 4.3 female tables (the same as the 4.0 ones) */
+short us_femptram[] = {
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 193,
+	0, 1, 25, 49, 73, 97, 121, 145, 169, 193, 217, 241,
+	265, 289, 313, 0, 265, 0, 337, 361, 0,
 };
 
 /* Locus pointers for the 4.3 female tables (three rows of 57: front, back, rounded) */
