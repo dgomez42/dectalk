@@ -326,14 +326,14 @@ LANGUAGE	VDEF_FILE	TUNING UP	VDEF_FILE	TUNING UP
 
 // The ROM library (src/dapi/src/ph/p_us_rom_*_both.c and friends, .github/workflows/build-rom-library.yml):
 // all in the 57-phoneme layout of p_us_rom_dectalk43.c
-#if defined(VOICE_ROM_PC1_42C) || defined(VOICE_ROM_DTC03_FEM_BOTH) || defined(VOICE_ROM_41_FEM_BOTH) || defined(VOICE_ROM_43_FEM_BOTH) \
- || defined(VOICE_ROM_DTC03_MAL_BOTH) || defined(VOICE_ROM_41_MAL_BOTH) || defined(VOICE_ROM_440_BOTH) || defined(VOICE_ROM_441_BOTH) \
+#if defined(VOICE_ROM_PC1_42C) \
+ || defined(VOICE_ROM_440_BOTH) || defined(VOICE_ROM_441_BOTH) \
  || defined(VOICE_ROM_451_BOTH) || defined(VOICE_ROM_460R8_BOTH) || defined(VOICE_ROM_460R11_BOTH) || defined(VOICE_ROM_461_BOTH) \
  || defined(VOICE_ROM_463_BOTH) || defined(VOICE_ROM_464_BOTH) || defined(VOICE_ROM_464_MAL_499_FEM) || defined(VOICE_ROM_50_R2_BOTH) \
  || defined(VOICE_ROM_50_R3_BOTH) || defined(VOICE_ROM_50_HLSYN_BOTH) || defined(VOICE_ROM_50_4XSOUND_BOTH) || defined(VOICE_ROM_FONIX_AUG05_BOTH) \
  || defined(VOICE_ROM_FONIX_DEC05_BOTH) || defined(VOICE_ROM_FONIX_JUN06_BOTH) || defined(VOICE_ROM_FONIX_OCT06_BOTH) || defined(VOICE_ROM_FONIX_MAY08_BOTH) \
- || defined(VOICE_ROM_440_MAL_BOTH) || defined(VOICE_ROM_461_MAL_BOTH) || defined(VOICE_ROM_463_MAL_BOTH) || defined(VOICE_ROM_464_MAL_BOTH) \
- || defined(VOICE_ROM_50R2_MAL_BOTH) || defined(VOICE_ROM_FONIX_DEC05_MAL) || defined(VOICE_ROM_MIXEDROM1) || defined(VOICE_ROM_MIXEDROM2) \
+ \
+ || defined(VOICE_ROM_MIXEDROM1) || defined(VOICE_ROM_MIXEDROM2) \
  || defined(VOICE_ROM_DTU_USB) || defined(VOICE_ROM_CUSTOM_GA) || defined(VOICE_ROM_464) || defined(VOICE_ROM_DT499_43F)
 #define VOICE_ROM_LIB57
 #endif
