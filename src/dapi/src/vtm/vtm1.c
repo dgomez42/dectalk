@@ -1772,6 +1772,21 @@ void read_speaker_definition(LPTTS_HANDLE_T phTTS)
   f5c = ((SPD_CHIP *)spdeftochip)->r5cb;   /*  3                       */
   b5c = ((SPD_CHIP *)spdeftochip)->r5cc;   /*  4                       */
 
+#ifdef DT499
+  /* head-size fix (as in the DTC-03 app): F5 is also switched off above 4300 Hz when it is within
+     500 Hz of F4, since the two together peak near 5 kHz (the head-size whistle with a large HS).
+     No standard voice reaches it. */
+  {
+    S32 f4u = f4c, f5u = f5c, lim;
+    if ( pVtm_t->uiSampleRateChange == SAMPLE_RATE_INCREASE )
+    { f4u = frac1mul( pVtm_t->inv_rate_scale, f4u ); f5u = frac1mul( pVtm_t->inv_rate_scale, f5u ); }
+    else if ( pVtm_t->uiSampleRateChange == SAMPLE_RATE_DECREASE )
+    { f4u = frac1mul( pVtm_t->inv_rate_scale, f4u ) << 1; f5u = frac1mul( pVtm_t->inv_rate_scale, f5u ) << 1; }
+    lim = ( pVtm_t->uiSampleRateChange == NO_SAMPLE_RATE_CHANGE ) ? 4701 : 4500;
+    if ( f5u > 4300 && f5u < lim && f4u < lim && f5u - f4u < 500 )
+      f5c = 6000;
+  }
+#endif
   d2pole_cf45(pVtm_t,&pVtm_t->R5cb, &pVtm_t->R5cc, f5c, b5c, 0 );
 
   /********************************************************************/
