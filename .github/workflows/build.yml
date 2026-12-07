@@ -95,6 +95,8 @@ jobs:
 
   vs6-server2022:
     name: Visual Studio 6
+    # needs the upstream project's self-hosted runner; forks would wait for it forever
+    if: github.repository == 'dectalk/dectalk'
     runs-on: [self-hosted, windows, x64]
 
     steps:

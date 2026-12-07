@@ -2350,6 +2350,9 @@ static void             set_user_target (PDPH_T pDph_t, short *psF0command);
 static void             filter_commands (PDPH_T pDph_t, short f0in);
 static void             linear_interp (PDPH_T pDph_t);
 static void             set_tglst (PDPH_T pDph_t);
+#ifdef DT499_SING
+#include "ph_sing_a440.h"	/* exact A = 440 singing and smooth glides */
+#endif
 
 /* Incremental time counters */
 										  /* short keepdur,keepallo,lastallo; *//* MVP : They Made local to pht0draw() */
@@ -2449,8 +2452,12 @@ void pht0draw (LPTTS_HANDLE_T phTTS)
 	if (pDph_t->nf0ev == -1)
 	{								   /* Soft initialization */
 		/* Set filter memory to init baseline fall (f0 in hz*10), GL 6/11/96 */
+		/* 4.3 revert: 4.3 and DTPC Nov-96 do not reset the f0 filter memory at
+		 * soft init; f0 carries over across clauses so each clause onset glides
+		 * from the previous clause's final f0. Reset was introduced for 4.4.
 		pDphsettar->f0las1 = pDphsettar->f0beginfall << F0SHFT;
 		pDphsettar->f0las2 = pDphsettar->f0beginfall << F0SHFT;
+		*/
 
 		/* Set Beginning and final frequency of baseline fall */
 #ifdef SPANISH
@@ -2741,7 +2748,7 @@ void pht0draw (LPTTS_HANDLE_T phTTS)
 #else
 //#endif
 //#if defined (ENGLISH) || defined (SPANISH)
-			pDphsettar->extrad = 2;	   /* Was 4 when f0_lp_filter was 1536 */
+			pDphsettar->extrad = 4;	   /* 4.2CD revert: 4.2CD and 4.3 use 4 */
 #endif
 		}
 		/* Delay f0 fall from voiceless plosive until vot */
@@ -2856,6 +2863,12 @@ void pht0draw (LPTTS_HANDLE_T phTTS)
 
 	/* Introduce variability to period at startup from a voiceless interval */
 
+#ifdef DT499_SING
+	{	short b = pDph_t->f0prime - pDph_t->sing_vib;	/* the note without its vibrato */
+		if (b > HIGHEST_F0) b = HIGHEST_F0; else if (b < LOWEST_F0) b = LOWEST_F0;
+		pDph_t->sing_base = b;
+	}
+#endif
 	/* See if f0 exceeds legal bounds, truncate  */
 	if (pDph_t->f0prime > HIGHEST_F0)
 	{
@@ -2912,6 +2925,9 @@ void pht0draw (LPTTS_HANDLE_T phTTS)
 	else if (pDph_t->f0mode == SINGING)
 	{
 		pDph_t->f0prime = frac4mul (pDph_t->f0prime, 4190);
+#ifdef DT499_SING
+		pDph_t->sing_base = frac4mul (pDph_t->sing_base, 4190);
+#endif
 #ifdef MSDBG
 		printf ("frac4mul(f0prime,4190) f0prime=%d\n", pDph_t->f0prime);
 #endif
@@ -2923,6 +2939,9 @@ void pht0draw (LPTTS_HANDLE_T phTTS)
 	pDph_t->arg2 = 1000;
 	pDph_t->arg3 = pDph_t->f0prime;
 	pDph_t->parstochip[OUT_T0]= temp = muldv (pDph_t->arg1, pDph_t->arg2, pDph_t->arg3);
+#ifdef DT499_SING
+	pDph_t->parstochip[OUT_T0] = temp = sing_t0 (pDph_t, temp);
+#endif
 
 #ifdef SPANISH
 /* scnt++; 
@@ -3057,6 +3076,9 @@ static void set_user_target (PDPH_T pDph_t, short *psF0command)
 	{								   /* Pointer to C5, highest possible sung note */
 
 		pDphsettar->newnote = notetab[*psF0command - 1];
+#ifdef DT499_SING
+		pDph_t->sing_note = (*psF0command >= 1) ? *psF0command - 1 : 0;
+#endif
 		pDphsettar->vibsw = 1;
 		/* Set pDphsettar->delnote*4 so transition happens over 16 frames (100 ms) */
 		pDphsettar->delnote = ((pDphsettar->newnote - pDph_t->f0) >> 2);
@@ -3325,7 +3347,12 @@ static void linear_interp (PDPH_T pDph_t)
 		pDphsettar->timecosvib += 165;
 		if (pDphsettar->timecosvib > TWOPI)
 			pDphsettar->timecosvib -= TWOPI;
+#ifdef DT499_SING
+		pDph_t->sing_vib = getcosine[pDphsettar->timecosvib >> 6] >> 3;
+		pDph_t->f0prime += pDph_t->sing_vib;
+#else
 		pDph_t->f0prime += getcosine[pDphsettar->timecosvib >> 6] >> 3;
+#endif
 	}
 }
 
