@@ -460,6 +460,14 @@ static ATYPE_T PlayAudioProcedure( HPLAY_AUDIO_T,
                                    unsigned int,
                                    ATYPE_T );
 
+/* When the application asked for WAVE_MAPPER, open WAVE_MAPPER every time (not the device number found
+   at startup), so playback follows the Windows default device and per-app output settings. */
+#ifdef WIN32
+#define PA_OPEN_DEVICE_ID(p) ( (p)->bFollowDefaultDevice ? (UINT)WAVE_MAPPER : (UINT)(p)->uiSelectedDeviceID )
+#else
+#define PA_OPEN_DEVICE_ID(p) ( (p)->uiSelectedDeviceID )
+#endif
+
 static MMRESULT DetermineDeviceID( HPLAY_AUDIO_T,
                                    unsigned int,
                                    LPWAVEFORMATEX );
@@ -878,6 +886,7 @@ MMRESULT PA_CreatePlayHandleEx( HPLAY_AUDIO_T * ppPlayAudio,
   }
 
   pPlayAudio->bHandleValid = FALSE;
+  pPlayAudio->bFollowDefaultDevice = FALSE;
 
   /********************************************************************/
   /*  Initialize several handle elements to NULL.                     */
@@ -1466,6 +1475,9 @@ MMRESULT PA_CreatePlayHandleEx( HPLAY_AUDIO_T * ppPlayAudio,
     mmStatus = DetermineDeviceID( pPlayAudio,
                                   uiNumberOfWaveOutDevices,
                                   pPlayAudio->pWaveFormat );
+#ifdef WIN32
+    pPlayAudio->bFollowDefaultDevice = TRUE;
+#endif
     if ( mmStatus )
     {
 #ifdef AUD_DEBUG
@@ -5923,7 +5935,7 @@ static MMRESULT OpenWaveOutputDevice( HPLAY_AUDIO_T pPlayAudio )
  
   LOCK_MME_CALL(
     mmStatus = waveOutOpen( &(pPlayAudio->hWaveOut),
-                            pPlayAudio->uiSelectedDeviceID,
+                            PA_OPEN_DEVICE_ID( pPlayAudio ),
                             (LPWAVEFORMATEX)pWaveFormat,
                             WaveOutCallbackRoutine,
                             pPlayAudio->uiHandleListIndex,
@@ -5932,7 +5944,7 @@ static MMRESULT OpenWaveOutputDevice( HPLAY_AUDIO_T pPlayAudio )
  
   LOCK_MME_CALL(
     mmStatus = waveOutOpen( &(pPlayAudio->hWaveOut),
-                            pPlayAudio->uiSelectedDeviceID,
+                            PA_OPEN_DEVICE_ID( pPlayAudio ),
                             (LPWAVEFORMATEX)pWaveFormat,
                             WaveOutCallbackRoutine,
                             (DWORD)pPlayAudio,
@@ -5986,7 +5998,7 @@ static MMRESULT OpenWaveOutputDevice( HPLAY_AUDIO_T pPlayAudio )
 
     LOCK_MME_CALL(
       mmStatus = waveOutOpen( &(pPlayAudio->hWaveOut),
-                              pPlayAudio->uiSelectedDeviceID,
+                              PA_OPEN_DEVICE_ID( pPlayAudio ),
                               (LPWAVEFORMATEX)pWaveFormat,
                               WaveOutCallbackRoutine,
                               pPlayAudio->uiHandleListIndex,
@@ -5995,7 +6007,7 @@ static MMRESULT OpenWaveOutputDevice( HPLAY_AUDIO_T pPlayAudio )
 
     LOCK_MME_CALL(
       mmStatus = waveOutOpen( &(pPlayAudio->hWaveOut),
-                              pPlayAudio->uiSelectedDeviceID,
+                              PA_OPEN_DEVICE_ID( pPlayAudio ),
                               (LPWAVEFORMATEX)pWaveFormat,
                               WaveOutCallbackRoutine,
                               (DWORD)pPlayAudio,
@@ -6657,7 +6669,7 @@ static MMRESULT ProcessSetFormatMessage( HPLAY_AUDIO_T pPlayAudio,
 
       LOCK_MME_CALL(
         mmStatus = waveOutOpen( NULL,
-                                pPlayAudio->uiSelectedDeviceID,
+                                PA_OPEN_DEVICE_ID( pPlayAudio ),
                                 (LPWAVEFORMAT)pWaveFormat,
                                 0,
                                 0,
@@ -6665,7 +6677,7 @@ static MMRESULT ProcessSetFormatMessage( HPLAY_AUDIO_T pPlayAudio,
 #else
       LOCK_MME_CALL(
         mmStatus = waveOutOpen( NULL,
-                                pPlayAudio->uiSelectedDeviceID,
+                                PA_OPEN_DEVICE_ID( pPlayAudio ),
                                 (LPWAVEFORMATEX)pWaveFormat,
                                 0,
                                 0,
@@ -6724,7 +6736,7 @@ static MMRESULT ProcessSetFormatMessage( HPLAY_AUDIO_T pPlayAudio,
 	  
 	  LOCK_MME_CALL(
 			mmStatus = waveOutOpen( NULL,
-						pPlayAudio->uiSelectedDeviceID,
+						PA_OPEN_DEVICE_ID( pPlayAudio ),
 						(LPWAVEFORMAT)pWaveFormat,
 						0,
 						0,
@@ -6732,7 +6744,7 @@ static MMRESULT ProcessSetFormatMessage( HPLAY_AUDIO_T pPlayAudio,
 #else
 	    LOCK_MME_CALL(
 			  mmStatus = waveOutOpen( NULL,
-						  pPlayAudio->uiSelectedDeviceID,
+						  PA_OPEN_DEVICE_ID( pPlayAudio ),
 						  (LPWAVEFORMATEX)pWaveFormat,
 						  0,
 						  0,

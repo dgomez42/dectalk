@@ -139,6 +139,7 @@ struct PLAY_AUDIO_TAG
 #endif
 
   unsigned long uiSelectedDeviceID;
+  unsigned int bFollowDefaultDevice;  /* opened as WAVE_MAPPER: keep opening WAVE_MAPPER so Windows routes to the current default / per-app device */
   unsigned int uiMaximumWriteLength;
   unsigned int uiStartupWriteLength;
   unsigned int uiMinimumStartupBytes;
