@@ -1,11 +1,10 @@
-# DECtalk (classic US English fork)
+# Canadian DECtalk 4.99
 
-This fork of [dectalk/dectalk](https://github.com/dectalk/dectalk) builds US English as a classic
-DECtalk 4.99: DECtalk PC 4.0 male and 4.3 female voice tables, the user-guide voices, 4.0 intonation and
-timing, singing tuned exactly to A = 440 with smooth glides, phoneme input as in the DEC versions, and an
-improved American dictionary. Everything is under one build switch, `DT499` (on by default here; build
-with `NO_DT499` for the stock voice). Details: [src/docs/DT499.md](src/docs/DT499.md).
-Releases: see the Releases page (built by `.github/workflows/release.yml` when a `v*` tag is pushed).
+A Canadian English DECtalk built on the classic US English 4.99 of
+[dgomez42/dectalk](https://github.com/dgomez42/dectalk): DECtalk 4.60 R008 voice tables, the Canadian
+dictionary, "zed", Canadian raising, and Canadian text normalization (postal codes, provinces, metric
+units, dates), with the user-guide voices, 4.0 intonation and timing, and singing tuned exactly to
+A = 440. Details: [src/docs/CANADA.md](src/docs/CANADA.md) and [src/docs/DT499.md](src/docs/DT499.md).
 
 # DECtalk
 

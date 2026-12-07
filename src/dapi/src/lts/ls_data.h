@@ -235,6 +235,10 @@ typedef struct LTS_TAG
 	BYTE Ph2 [128];
   	FLAG  contgc;  /* current word is left context for next word */
 #endif
+#if defined(CANADA) && defined(ENGLISH_US)
+	short can_hold[8];	/* Canadian raising: an AW (and boundaries after it) held back (ls_util.c) */
+	int can_n;
+#endif
 } LTS_T;
 typedef LTS_T *PLTS_T;
 typedef LTS_T **PPLTS_T;

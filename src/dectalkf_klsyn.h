@@ -314,8 +314,17 @@ LANGUAGE	VDEF_FILE	TUNING UP	VDEF_FILE	TUNING UP
 //#define VOICE_ROM_1996
 //#define VOICE_ROM_DECTALK_41
 //#define VOICE_ROM_DECTALK_43
+// CANADA: the Canadian DECtalk (US English engine): DECtalk 4.60 R008 phoneme tables, the Canadian
+// dictionary, "zed", Canadian raising of "ow" before voiceless consonants, Canadian text normalization
+// (postal codes, provinces, metric units, dates). See src/docs/CANADA.md. Build with NO_CANADA for US English.
+#ifndef NO_CANADA
+#define CANADA
+#endif
+
 #ifndef VOICE_ROM_LIBRARY
-#ifdef DT499
+#if defined(DT499) && defined(CANADA)
+#define VOICE_ROM_460R8_BOTH
+#elif defined(DT499)
 #define VOICE_ROM_DT499
 // DECtalk PC 4.0 male with the DECtalk 4.3 female (comment out for the 4.0 tables for both)
 #define VOICE_ROM_DT499_43F

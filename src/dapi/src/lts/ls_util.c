@@ -1594,7 +1594,46 @@ void f_fprintf(char *str)
  *      Comments:
  *
  * *****************************************************************/
+#if defined(CANADA) && defined(ENGLISH_US)
+/* Canadian raising: the "ow" diphthong (AW) before a voiceless consonant becomes AH + UW, as in the
+ * Canadian dictionary's "about" (xb'^ut): out, house, south, shout, couch, doubt ... but not houses,
+ * loud or cow. The AW (and any syllable or morpheme boundaries after it) is held back until the next
+ * phoneme shows which it is. */
+static void ls_util_write_pipe_raw(PKSD_T pKsd_t, short *phone, short count);
+static int can_voiceless(int v)
+{
+	return v == US_P || v == US_T || v == US_K || v == US_F || v == US_TH || v == US_S || v == US_SH || v == US_CH;
+}
 void ls_util_write_pipe(PKSD_T pKsd_t, short *phone, short count)
+{
+	PLTS_T pLts_t = ((LPTTS_HANDLE_T)pKsd_t->phTTS)->pLTSThreadData;
+	short f = (short)(PFUSA << PSFONT);
+	int q, isph = (count == 1 && (phone[0] & PFONT) == f && !(phone[0] & 0xE000));
+	if (pLts_t->can_n)
+	{
+		int v = phone[0] & PVALUE;
+		if (isph && (v == 108 || v == 109)	/* syllable, morpheme boundary */ && pLts_t->can_n < 8) { pLts_t->can_hold[pLts_t->can_n++] = phone[0]; return; }
+		if (isph && v < US_TOT_ALLOPHONES && can_voiceless(v))
+		{
+			short ah = f | US_AH, uw = f | US_UW;
+			ls_util_write_pipe_raw(pKsd_t, &ah, 1);
+			ls_util_write_pipe_raw(pKsd_t, &uw, 1);
+			for (q = 1; q < pLts_t->can_n; q++) ls_util_write_pipe_raw(pKsd_t, &pLts_t->can_hold[q], 1);
+		}
+		else
+			for (q = 0; q < pLts_t->can_n; q++) ls_util_write_pipe_raw(pKsd_t, &pLts_t->can_hold[q], 1);
+		pLts_t->can_n = 0;
+	}
+	if (isph && (phone[0] & PVALUE) == US_AW)
+	{
+		pLts_t->can_hold[0] = phone[0]; pLts_t->can_n = 1; return;
+	}
+	ls_util_write_pipe_raw(pKsd_t, phone, count);
+}
+static void ls_util_write_pipe_raw(PKSD_T pKsd_t, short *phone, short count)
+#else
+void ls_util_write_pipe(PKSD_T pKsd_t, short *phone, short count)
+#endif
 {
 #ifndef SINGLE_THREADED
 	P_PIPE  kinp;

@@ -4455,7 +4455,11 @@ static void DeleteTextToSpeechObjects( LPTTS_HANDLE_T phTTS )
 
  // added windows CE support 15oct98 mfg 
 
+#if defined(CANADA) && defined(ENGLISH_US) && !defined(UNDER_CE)
+static MMRESULT TextToSpeechSpeakRaw( LPTTS_HANDLE_T phTTS,
+#else
 MMRESULT TextToSpeechSpeak( LPTTS_HANDLE_T phTTS,
+#endif
 #ifdef UNDER_CE
 				LPTSTR pszTextString,
 #else
@@ -4678,6 +4682,19 @@ WideStringtoAsciiString(string, pszTextString, (wcslen(pszTextString)+4));
 #endif // 0
 /* *************************************************************** */
 }
+
+#if defined(CANADA) && defined(ENGLISH_US) && !defined(UNDER_CE)
+/* Canadian DECtalk: text normalization before the engine sees the text (api/canada_norm.c):
+   postal codes, provinces, metric units, ISO dates, highways, Canadian dollars, Ste. */
+#include "canada_norm.c"
+MMRESULT TextToSpeechSpeak( LPTTS_HANDLE_T phTTS, LPSTR pszTextString, DWORD dwFlags )
+{
+	char *c = pszTextString ? can_norm(pszTextString) : NULL;
+	MMRESULT r = TextToSpeechSpeakRaw( phTTS, c ? c : pszTextString, dwFlags );
+	if ( c ) free( c );
+	return r;
+}
+#endif
 
 //#ifdef WIN32
 MMRESULT TextToSpeechSpeakEx( LPTTS_HANDLE_T phTTS,
@@ -11385,9 +11402,17 @@ if (ver == NULL) return 0;
 
 #ifdef ENGLISH_US
 #ifdef UNDER_CE
+#ifdef CANADA
+	wsprintf(DECtalk_Language_String, TEXT("CA: Canadian English"));
+#else
 	wsprintf(DECtalk_Language_String, TEXT("US: American English"));
+#endif
+#else
+#ifdef CANADA
+	sprintf(DECtalk_Language_String, "CA: Canadian English");
 #else
 	sprintf(DECtalk_Language_String, "US: American English");
+#endif
 #endif
 #endif // ENGLISH_US
 
