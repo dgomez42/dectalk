@@ -38,7 +38,7 @@ dnl the filename specified here is just so that autoconf
 dnl is sure that this is _actually_ the src dir
 AC_INIT(
 	DECtalk,
-	m4_esyscmd_s(echo $(git describe --always)$(git status --porcelain | awk '{if ($1 == "M") {print "-dirty";exit}}')),
+	m4_esyscmd_s([v=$(git describe --always 2>/dev/null) && echo "$v$(git status --porcelain 2>/dev/null | awk '{if ($1 == "M") {print "-dirty";exit}}')" || echo 4.99]),
 	https://github.com/dectalk/dectalk/issues,
 	,
 	https://github.com/dectalk/dectalk)

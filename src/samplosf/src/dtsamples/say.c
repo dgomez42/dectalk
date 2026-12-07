@@ -321,7 +321,8 @@ static void usage(char *progname)
 
 int main( int argc, char *argv[] )
 {
-    char cli_text[4096];
+    char *cli_text = NULL;	/* text given with -a, grown as needed (was a fixed 4096-byte buffer) */
+    size_t cli_size = 0;
     unsigned int  devNo = WAVE_MAPPER;
     int  userSelectedDevice = 0;
     int speaker_id = -1;
@@ -338,7 +339,7 @@ int main( int argc, char *argv[] )
     DWORD TempEncoding = 0;
     DWORD encoding = 0;
     FILE * OutputFilePtr;
-    char   OutputFileName[100] = "dtmemory.wav";
+    const char *OutputFileName = "dtmemory.wav";
     char *lang = NULL;
     int  specifiedOutputFile = -1;
     unsigned int TTS_lang = 0;
@@ -348,7 +349,6 @@ int main( int argc, char *argv[] )
     /***********************************************/
     /* Set defaults				   */
     /***********************************************/
-    cli_text[0] = '\0';
     cli_len = 0;
     file_arg_index = (-1);
 
@@ -421,7 +421,7 @@ int main( int argc, char *argv[] )
 	     * with a '-', the use the default output file name.
 	     */
 	    if ((++i < argc) && (strncmp(argv[i], "-", 1) != 0))
-	      strcpy( OutputFileName, argv[i] );
+	      OutputFileName = argv[i];
             specifiedOutputFile = 1;
         }
 
@@ -477,10 +477,24 @@ int main( int argc, char *argv[] )
                usage( argv[0] );
 
 	    i++;
-	    if ( cli_len > 0 && cli_text[ cli_len - 1 ] != ' ' )
-		strcat(cli_text," ");
-	    strcat(cli_text,argv[i]);
-	    cli_len = strlen(cli_text);
+	    {
+	      size_t add = strlen(argv[i]);
+	      if ( (size_t)cli_len + add + 2 > cli_size )
+	      {
+	        char *grown = realloc( cli_text, cli_len + add + 2 );
+	        if ( grown == NULL )
+	        {
+	          fprintf( stderr, "%s: out of memory for -a text\n", argv[0] );
+	          exit( 1 );
+	        }
+	        cli_text = grown;
+	        cli_size = cli_len + add + 2;
+	      }
+	      if ( cli_len > 0 && cli_text[ cli_len - 1 ] != ' ' )
+	        cli_text[ cli_len++ ] = ' ';
+	      memcpy( cli_text + cli_len, argv[i], add + 1 );
+	      cli_len += add;
+	    }
 	}
 
         /********************************************************/
@@ -657,7 +671,7 @@ int main( int argc, char *argv[] )
 
     if ( specifiedOutputFile != -1 )
     {
-       OpenOutputWaveFile( OutputFileName, encoding );
+       OpenOutputWaveFile( (char *)OutputFileName, encoding );
     }
 
     /***********************************************/
