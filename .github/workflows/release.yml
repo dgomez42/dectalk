@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag such as v4.99-classic-1 to build Linux and Windows (32- and 64-bit) and publish them
+# Push a tag such as v4.99-classic-1 to build Linux, macOS and Windows (32- and 64-bit) and publish them
 # as a GitHub release with the US English dictionary and the docs.
 on:
   push:
@@ -53,9 +53,31 @@ jobs:
           name: windows
           path: dectalk-windows.zip
 
+  macos:
+    name: macOS (Apple Silicon)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install dependencies
+        run: brew install autoconf automake libtool
+      - name: Build
+        working-directory: src
+        run: |
+          autoreconf -si
+          ./configure
+          make -j"$(sysctl -n hw.ncpu)"
+      - name: Package
+        run: tar -czf dectalk-macos-arm64.tar.gz -C dist .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dectalk-macos-arm64.tar.gz
+
   release:
     name: Publish release
-    needs: [linux, windows]
+    needs: [linux, windows, macos]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -68,5 +90,6 @@ jobs:
           files: |
             assets/linux/dectalk-linux-x86_64.tar.gz
             assets/windows/dectalk-windows.zip
+            assets/macos/dectalk-macos-arm64.tar.gz
           body_path: src/docs/RELEASE_NOTES.md
           fail_on_unmatched_files: true
