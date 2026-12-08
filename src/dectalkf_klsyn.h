@@ -244,11 +244,11 @@ LANGUAGE	VDEF_FILE	TUNING UP	VDEF_FILE	TUNING UP
 // changes which make it sound more like 4.4 (only works when CHANGES_AFTER_43 is not defined!)
 //#define CHANGES_FOR_V44
 
-// DT499: the restored US English DECtalk 4.99 voice (opt-in). Turns on, for US English only:
+// DT499: the classic US English DECtalk 4.99 voice (PC 4.0 male, 4.3 female). Turns on, for US English only:
 //   the restored US phoneme tables (VOICE_ROM_DT499), the user-guide voice definitions (VDF_DT499),
 //   4.0-style intonation, f0 drawing and duration rules, classic amplitudes and the 4.41 source tilt,
 //   and the output peak limiter. See src/docs/DT499.md.
-// On by default in this fork; build with NO_DT499 for the stock voice.
+// On by default; build with NO_DT499 for the stock voice.
 #ifndef NO_DT499
 #define DT499
 #endif
