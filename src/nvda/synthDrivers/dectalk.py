@@ -1,412 +1,259 @@
-# Future Modules:
+# DECtalk synthesizer driver for NVDA.
+# The 32-bit DECtalk.dll, its dictionary and dthost.exe are in the "dectalk" folder next to this file.
+# NVDA 2026.1 and later are 64-bit and cannot load a 32-bit DLL (and the 64-bit DECtalk.dll cannot speak to memory:
+# it passes buffer addresses to its callback as 32-bit values), so the DLL runs in dthost.exe, which this driver
+# starts and talks to through pipes. The same works with 32-bit NVDA. See src/nvda/README.md.
 from __future__ import annotations
 
-# Built-in Modules:
 from collections import OrderedDict
-from ctypes import (
-	byref,
-	c_char,
-	c_void_p,
-	cast,
-	cdll,
-	create_string_buffer,
-	POINTER,
-	pointer,
-	sizeof,
-	string_at,
-	Structure,
-	windll,
-)
-from ctypes.wintypes import DWORD
-from io import BytesIO
-import logging
 import os
-from queue import SimpleQueue, Empty as QueueEmptyError
+import struct
+import subprocess
 import threading
 
-# NVDA Modules:
 import config
 from logHandler import log
-from nvwave import WavePlayer
-try: from nvwave import usingWasapiWavePlayer
-except:
-	def usingWasapiWavePlayer():
-		return False
-import speech
+import nvwave
 from speech.commands import IndexCommand, CharacterModeCommand, PitchCommand, SpeechCommand
 import synthDriverHandler
-from winUser import WNDCLASSEXW, WNDPROC
-from autoSettingsUtils.driverSetting import NumericDriverSetting, BooleanDriverSetting
+from synthDriverHandler import synthIndexReached, synthDoneSpeaking
+from autoSettingsUtils.driverSetting import BooleanDriverSetting, NumericDriverSetting
+
+HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dectalk")
+DLL = os.path.join(HERE, "DECtalk.dll")
+HOST = os.path.join(HERE, "dthost.exe")
+END_MARK = 32000
+FEED_BYTES = 4096
 
 
-DECTALK_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "dectalk.dll"))
-OWN_AUDIO_DEVICE = 1
-DO_NOT_USE_AUDIO_DEVICE = 0x80000000
-FORMAT = 0x00000004  # 11025KHZ mono.
-INDEX_ARRAY_SIZE = 1
-SAMPLES = 2048
-
-
-dectalk = cdll.LoadLibrary(DECTALK_PATH)
-
-
-def errcheck(res, func, args):
-	if res != 0:
-		raise RuntimeError("%s: code %d" % (func.__name__, res))
-	return res
-
-
-dectalk.TextToSpeechStartup.errcheck = errcheck
-dectalk.TextToSpeechSpeak.errcheck = errcheck
-dectalk.TextToSpeechAddBuffer.errcheck = errcheck
-dectalk.TextToSpeechOpenInMemory.errcheck = errcheck
-dectalk.TextToSpeechGetCaps.errcheck = errcheck
-
-
-def clear_queue(q):
-	while not q.empty():
-		try:
-			q.get_nowait()
-		except QueueEmptyError:
-			continue
-
-
-def _bgExec(q, func, *args, **kwargs):
-	q.put((func, args, kwargs))
-
-
-class BgThread(threading.Thread):
-	def __init__(self, q):
-		threading.Thread.__init__(self)
-		self.setDaemon(True)
-		self.finished = threading.Event()
-		self.q = q
-
-	def close(self):
-		self.finished.set()
-
-	def run(self):
-		while not self.finished.is_set():
-			try:
-				func, args, kwargs = self.q.get()
-				if func is None:
-					self.close()
-				else:
-					func(*args, **kwargs)
-			except Exception:
-				logging.error("bgThread.run", exc_info=True)
-
-
-class TTS_CAPS_T(Structure):
-	_fields_ = [
-		("dwNumberOfLanguages", DWORD),
-		("lpLanguageParamsArray", c_void_p),  # Don't care.
-		("dwSampleRate", DWORD),
-		("dwMinimumSpeakingRate", DWORD),
-		("dwMaximumSpeakingRate", DWORD),
-		("dwNumberOfPredefinedSpeakers", DWORD),
-		("dwCharacterSet", DWORD),
-		("version", DWORD),
-	]
-
-
-class TTS_INDEX_T(Structure):
-	_fields_ = [
-		("dwIndexValue", DWORD),
-		("dwIndexSampleNumber", DWORD),
-		("dwReserved", DWORD),
-	]
-
-
-class TTS_BUFFER_T(Structure):
-	_fields_ = [
-		("lpData", POINTER(c_char * (SAMPLES * 2))),
-		("lpPhonemeArray", c_void_p),
-		("lpIndexArray", POINTER(INDEX_ARRAY_SIZE * TTS_INDEX_T)),
-		("dwMaximumBufferLength", DWORD),
-		("dwMaximumNumberOfPhonemeChanges", DWORD),
-		("dwMaximumNumberOfIndexMarks", DWORD),
-		("dwBufferLength", DWORD),
-		("dwNumberOfPhonemeChanges", DWORD),
-		("dwNumberOfIndexMarks", DWORD),
-		("dwReserved", DWORD),
-	]
+def _outputDevice():
+	try:
+		return config.conf["audio"]["outputDevice"]
+	except KeyError:
+		return config.conf["speech"]["outputDevice"]
 
 
 class SynthDriver(synthDriverHandler.SynthDriver):
 	name = "dectalk"
-	description = _("DECtalk")  # NOQA: F821
-	language = None
+	description = "DECtalk"
 	supportedSettings = (
 		synthDriverHandler.SynthDriver.VoiceSetting(),
 		synthDriverHandler.SynthDriver.RateSetting(),
 		synthDriverHandler.SynthDriver.PitchSetting(),
 		synthDriverHandler.SynthDriver.InflectionSetting(),
 		synthDriverHandler.SynthDriver.VolumeSetting(),
-		NumericDriverSetting("spf", _("&SPF"), True, defaultVal=100),
-		BooleanDriverSetting("pauses", _("&Shorten pauses"), True, defaultVal=True),
+		NumericDriverSetting("spf", "&SPF", True, defaultVal=100),
+		BooleanDriverSetting("pauses", "&Shorten pauses", True, defaultVal=True),
 	)
-	supportedCommands = {
-		IndexCommand,
-		CharacterModeCommand,
-		PitchCommand,
-	}
-	supportedNotifications = {
-		synthDriverHandler.synthIndexReached,
-		synthDriverHandler.synthDoneSpeaking,
-	}
-	_voices = OrderedDict()
-	_voices["Paul"] = {"name": "Perfect Paul", "pitch": 122, "inflection": 100}
-	_voices["Betty"] = {"name": "Beautiful Betty", "pitch": 208, "inflection": 240}
-	_voices["Harry"] = {"name": "Huge Harry", "pitch": 89, "inflection": 80}
-	_voices["Frank"] = {"name": "Frail Frank", "pitch": 155, "inflection": 90}
-	_voices["Dennis"] = {"name": "Doctor Dennis", "pitch": 110, "inflection": 135}
-	_voices["Kit"] = {"name": "Kit The Kid", "pitch": 296, "inflection": 180}
-	_voices["Ursula"] = {"name": "Uppity Ursula", "pitch": 240, "inflection": 135}
-	_voices["Rita"] = {"name": "Rough Rita", "pitch": 106, "inflection": 80}
-	_voices["Wendy"] = {"name": "Whispering Wendy", "pitch": 200, "inflection": 175}
-	minInflection = 0
-	maxInflection = 250
-	minPitch = 50
-	maxPitch = 350
+	supportedCommands = {IndexCommand, CharacterModeCommand, PitchCommand}
+	supportedNotifications = {synthIndexReached, synthDoneSpeaking}
+
+	# The DECtalk voices with their average pitch (AP) and pitch range (PR).
+	# Pitch and inflection at 50 leave each voice as the DLL defines it; other values scale from these.
+	_voices = OrderedDict([
+		("p", ("Perfect Paul", 122, 100)), ("b", ("Beautiful Betty", 208, 240)), ("h", ("Huge Harry", 89, 80)),
+		("f", ("Frail Frank", 155, 90)), ("d", ("Doctor Dennis", 110, 135)), ("k", ("Kit the Kid", 296, 180)),
+		("u", ("Uppity Ursula", 240, 135)), ("r", ("Rough Rita", 106, 80)), ("w", ("Whispering Wendy", 200, 175)),
+	])
 	minRate = 75
-	maxRate = 650
+	maxRate = 600
 	minSPF = 50
 	maxSPF = 200
-	_pauses=True
-	wmIndex = 0
-	wmBuffer = 0
-	appInstance = windll.kernel32.GetModuleHandleW(None)
-	nvdaDtSoftWndCls = WNDCLASSEXW()
-	nvdaDtSoftWndCls.cbSize = sizeof(nvdaDtSoftWndCls)
-	nvdaDtSoftWndCls.hInstance = appInstance
-	nvdaDtSoftWndCls.lpszClassName = "nvdaDtSoftWndCls"
 
 	@classmethod
 	def check(cls):
-		return True
+		return os.path.isfile(DLL) and os.path.isfile(HOST)
 
 	def __init__(self):
-		global g_stream
-		self.mapping = windll.kernel32.CreateFileMappingA(0xFFFFFFFF, 0, 4, 0, 512, b"a32DECtalkDllFileMap")
-		buf = windll.kernel32.MapViewOfFile(self.mapping, 2, 0, 0, 0)
-		array = (c_char * 512).from_address(buf)
-		array.value = b"\0\0\0\0r250hRm2no9fmP75YwvRhnRB81Uv6vZOTb7SdKWKae8k3BXL8U6r??3B0P91"
-		self._voice = "Paul"
-		self.dt_inflection = self._voices[self._voice]["inflection"]
-		self.dt_pitch = self._voices[self._voice]["pitch"]
-		self.dt_rate = 180
-		self.dt_spf = 100
-		self.dt_volume = 1
-		self.audioData = BytesIO()
-		self.setup_wndproc()
-		self._messageWindowClassAtom = windll.user32.RegisterClassExW(byref(self.nvdaDtSoftWndCls))
-		self._messageWindow = windll.user32.CreateWindowExW(
-			0,
-			self._messageWindowClassAtom,
-			"nvdaDtSoftWndCls window",
-			0,
-			0,
-			0,
-			0,
-			0,
-			None,
-			None,
-			self.appInstance,
-			None,
+		super().__init__()
+		self._voice = "p"
+		self._pitchPct = 50
+		self._inflectionPct = 50
+		self._rate = 180
+		self._spf = 100
+		self._volume = 100
+		self._pauses = True
+		self._stopping = False
+		self._lock = threading.Lock()
+		startupinfo = subprocess.STARTUPINFO()
+		startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+		self._proc = subprocess.Popen(
+			[HOST, DLL], cwd=HERE, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+			bufsize=0, startupinfo=startupinfo, creationflags=subprocess.CREATE_NO_WINDOW,
 		)
-		self.handle = c_void_p()
-		cwd = os.getcwd()
-		os.chdir(os.path.dirname(__file__))
-		dectalk.TextToSpeechStartup(self._messageWindow, byref(self.handle), -1, DO_NOT_USE_AUDIO_DEVICE)
-		caps = TTS_CAPS_T()
-		dectalk.TextToSpeechGetCaps(byref(caps))
-		self.maxRate = caps.dwMaximumSpeakingRate
-		self.minRate = caps.dwMinimumSpeakingRate
-		self.dt_version = caps.version
-		log.info("DECTalk Version %s.", self.dt_version)
-		os.chdir(cwd)
-		self.wmIndex = windll.user32.RegisterWindowMessageW("DECtalkIndexMessage")
-		self.wmBuffer = windll.user32.RegisterWindowMessageW("DECtalkBufferMessage")
-		self.mem_buffer = TTS_BUFFER_T()
-		self.index_array = (TTS_INDEX_T * INDEX_ARRAY_SIZE)()
-		buffer = create_string_buffer(SAMPLES * 2)
-		self.mem_buffer.lpData = pointer(buffer)
-		self.mem_buffer.lpIndexArray = pointer(self.index_array)
-		self.mem_buffer.dwMaximumBufferLength = SAMPLES * 2
-		self.mem_buffer.dwMaximumNumberOfIndexMarks = INDEX_ARRAY_SIZE
-		dectalk.TextToSpeechOpenInMemory(self.handle, FORMAT)
-		dectalk.TextToSpeechAddBuffer(self.handle, byref(self.mem_buffer))
-		self.player = WavePlayer(1, 11025, 16, outputDevice=config.conf["audio"]["outputDevice"])
-		self.audioQueue = SimpleQueue()  # For audio and indexes.
-		self.audio_thread = BgThread(self.audioQueue)
-		self.audio_thread.start()
+		kind, payload = self._readFrame()
+		if kind != b"R":
+			self._proc.kill()
+			raise RuntimeError("DECtalk did not start: %r" % payload)
+		self._sampleRate = struct.unpack("<I", payload)[0]
+		self._player = nvwave.WavePlayer(1, self._sampleRate, 16, outputDevice=_outputDevice())
+		self._audio = bytearray()
+		self._reader = threading.Thread(target=self._readLoop, name="DECtalk reader", daemon=True)
+		self._reader.start()
 
-	def setup_wndproc(self):
-		@WNDPROC
-		def nvdaDtSoftWndProc(hwnd, msg, wParam, lParam):
-			if msg == self.wmIndex:
-				self._onIndexReached(lParam)
-			elif msg == self.wmBuffer:
-				lpBuffer = cast(lParam, POINTER(TTS_BUFFER_T))
-				self.handle_buffer(lpBuffer)
-			return windll.user32.DefWindowProcW(hwnd, msg, wParam, lParam)
+	# --- pipe to dthost.exe ---
+	def _readExact(self, n):
+		data = b""
+		while len(data) < n:
+			chunk = self._proc.stdout.read(n - len(data))
+			if not chunk:
+				raise EOFError
+			data += chunk
+		return data
 
-		self.nvdaDtSoftWndCls.lpfnWndProc = nvdaDtSoftWndProc
+	def _readFrame(self):
+		kind = self._readExact(1)
+		size = struct.unpack("<I", self._readExact(4))[0]
+		return kind, (self._readExact(size) if size else b"")
 
-	def handle_buffer(self, lpBuffer):
-		lastmark = None
-		indexes = None
-		end = False
-		data = string_at(lpBuffer.contents.lpData, lpBuffer.contents.dwBufferLength)
-		self.audioData.write(data)
-		if lpBuffer.contents.dwBufferLength == 0:
-			end = True
-		lpBuffer.contents.dwBufferLength = 0
-		if lpBuffer.contents.dwNumberOfIndexMarks:
-			indexes = lpBuffer.contents.lpIndexArray.contents
-			marks = lpBuffer.contents.dwNumberOfIndexMarks
-			if indexes[marks - 1].dwIndexValue == 32000:
-				end = True
-				if marks > 1:
-					lastmark = indexes[marks - 2].dwIndexValue
-				else:
-					lastmark = 32000
-			else:  # Index below 32K.
-				lastmark = indexes[marks - 1].dwIndexValue
-		if self.audioData.tell() >= SAMPLES or end:
-			_bgExec(self.audioQueue, self.player.feed, self.audioData.getvalue())
-			self.audioData.seek(0)
-			self.audioData.truncate()
-		if lastmark is not None and lastmark != 32000:
-			_bgExec(self.audioQueue, self._onIndexReached, lastmark)
-		if end:
-			_bgExec(self.audioQueue, self._onDoneSpeaking)
-		dectalk.TextToSpeechAddBuffer(self.handle, lpBuffer)
+	def _send(self, kind, data=b""):
+		with self._lock:
+			self._proc.stdin.write(kind + struct.pack("<I", len(data)) + data)
+
+	def _readLoop(self):
+		try:
+			while True:
+				kind, payload = self._readFrame()
+				if kind == b"K":
+					self._audio.clear()
+					self._stopping = False
+				elif self._stopping:
+					continue
+				elif kind == b"A":
+					self._audio += payload
+					if len(self._audio) >= FEED_BYTES:
+						self._player.feed(bytes(self._audio))
+						self._audio.clear()
+				elif kind == b"I":
+					index = struct.unpack("<I", payload)[0]
+					if index == END_MARK:
+						if self._audio:
+							self._player.feed(bytes(self._audio))
+							self._audio.clear()
+						self._player.idle()
+						if not self._stopping:
+							synthDoneSpeaking.notify(synth=self)
+					else:
+						audio = bytes(self._audio)
+						self._audio.clear()
+						onDone = lambda i=index: synthIndexReached.notify(synth=self, index=i)
+						if audio:
+							self._player.feed(audio, onDone=onDone)
+						else:
+							self._player.feed(None, 0, onDone=onDone)
+		except (EOFError, OSError, ValueError):
+			pass
+		except Exception:
+			log.error("DECtalk reader", exc_info=True)
+
+	# --- speech ---
+	def _prefix(self):
+		parts = ["[:n%s]" % self._voice, "[:rate %d]" % self._rate,
+			"[:skip none][:mode spell off][:punctuation some]"]
+		if self._pitchPct != 50:
+			parts.append("[:dv ap %d]" % self._ap())
+		if self._inflectionPct != 50:
+			parts.append("[:dv pr %d]" % min(250, self._pr()))
+		if self._spf != 100:
+			parts.append("[:spf %d]" % self._spf)
+		if not self._hasPlayerVolume():
+			parts.append("[:volume set %d]" % self._volume)
+		parts.append("[:period -380][:comma -40]" if self._pauses else "[:period 0][:comma 0]")
+		return parts
 
 	def speak(self, speechSequence):
-		textList = [
-			"[:skip none",  # Kills some abbrevs.
-			":mode spell off",
-			":punctuation some",  # NVDA will handle punctuation.
-			f":dv ap {self.dt_pitch}",
-			f":dv pr {self.dt_inflection}]",
-			"[:period 0] [:comma 0]"
-		]
-		if self._pauses: textList.append("[:period -380] [:comma -40]")
+		text = self._prefix()
 		for item in speechSequence:
 			if isinstance(item, str):
-				# Prevent control strings from going into our text from input.
-#				item = item.replace("[:", " ")
-				textList.append(item)
+				text.append(item)
 			elif isinstance(item, IndexCommand):
-				textList.append(f"[:index mark {item.index}]")
+				text.append("[:index mark %d]" % item.index)
 			elif isinstance(item, CharacterModeCommand):
-				textList.append(f"[:mode spell {'on' if item.state else 'off'}]")
+				text.append("[:mode spell %s]" % ("on" if item.state else "off"))
 			elif isinstance(item, PitchCommand):
-				try:
-					multiplier = item.multiplier
-				except ZeroDivisionError:
-					multiplier = (self.maxPitch - self.minPitch) // 30
-				if multiplier == 1:
-					# Returning to normal.
-					textList.append(f"[:dv ap {self.dt_pitch}]")
-				else:
-					percent = self._paramToPercent(self.dt_pitch, self.minPitch, self.maxPitch) or 3
-					value = (
-						self._percentToParam(percent * multiplier, self.minPitch, self.maxPitch)
-						% self.maxPitch
-					)
-					textList.append(f"[:dv ap {value}]")
+				multiplier = getattr(item, "multiplier", 1) or 1
+				text.append("[:dv ap %d]" % max(50, min(350, int(round(self._ap() * multiplier)))))
 			elif isinstance(item, SpeechCommand):
 				log.debugWarning("Unsupported speech command: %s" % item)
-			else:
-				log.error("Unknown speech: %s" % item)
-		textList.append("[:index reply 32000]")
-		dectalk.TextToSpeechSpeak(self.handle, " ".join(textList).encode("iso8859-1", "ignore"), 1)
+		# The end mark is followed by a period: without a clause end after the last mark, the 4.99 engine keeps
+		# the last buffer (the end of the utterance and its marks) until the next text arrives.
+		text.append(" [:index mark %d]." % END_MARK)
+		self._send(b"S", " ".join(text).encode("latin-1", "replace"))
 
 	def cancel(self):
-		# TextToSpeechReset CAN SOMETIMES cause an NVDA core freeze.
-		# dectalk.TextToSpeechReset(self.handle, 0)
-		clear_queue(self.audioQueue)
-		self.audioData.seek(0)
-		self.audioData.truncate()
-		self.player.stop()
-
-	def terminate(self):
-		self.cancel()
-		dectalk.TextToSpeechShutdown(self.handle)
-		windll.user32.DestroyWindow(self._messageWindow)
-		windll.user32.UnregisterClassW(self._messageWindowClassAtom, self.appInstance)
-		self.audioData.seek(0)
-		self.audioData.truncate()
-		self.audioQueue.put((None, None, None))
+		# The engine is reset in dthost.exe, whose own thread pumps the engine's messages, so the reset
+		# cannot block NVDA. Audio still arriving is dropped until dthost.exe answers that the reset is done.
+		self._stopping = True
+		self._send(b"C")
+		self._player.stop()
 
 	def pause(self, switch):
-		self.player.pause(switch)
+		self._player.pause(switch)
 
-	def _get_inflection(self):
-		return self._paramToPercent(self.dt_inflection, self.minInflection, self.maxInflection)
+	def terminate(self):
+		try:
+			self._stopping = True
+			self._send(b"Q")
+			self._proc.stdin.close()
+			self._proc.wait(3)
+		except Exception:
+			self._proc.kill()
+		self._player.close()
 
-	def _set_inflection(self, inflection):
-		val = self._percentToParam(inflection, self.minInflection, self.maxInflection)
-		self.dt_inflection = val
+	# --- settings ---
+	def _ap(self):
+		return int(round(self._voices[self._voice][1] * 2 ** ((self._pitchPct - 50) / 50)))
 
-	def _get_pitch(self):
-		return self._paramToPercent(self.dt_pitch, self.minPitch, self.maxPitch)
+	def _pr(self):
+		return int(round(self._voices[self._voice][2] * self._inflectionPct / 50))
 
-	def _set_pitch(self, pitch):
-		val = self._percentToParam(pitch, self.minPitch, self.maxPitch)
-		self.dt_pitch = val
+	def _hasPlayerVolume(self):
+		return hasattr(self._player, "setVolume")
 
 	def _get_rate(self):
-		return self._paramToPercent(self.dt_rate, self.minRate, self.maxRate)
+		return self._paramToPercent(self._rate, self.minRate, self.maxRate)
 
-	def _set_rate(self, rate):
-		val = self._percentToParam(rate, self.minRate, self.maxRate)
-		self.dt_rate = val
-		dectalk.TextToSpeechSpeak(self.handle, b"[:rate %d]" % val, 1)
+	def _set_rate(self, value):
+		self._rate = self._percentToParam(value, self.minRate, self.maxRate)
+
+	def _get_pitch(self):
+		return self._pitchPct
+
+	def _set_pitch(self, value):
+		self._pitchPct = value
+
+	def _get_inflection(self):
+		return self._inflectionPct
+
+	def _set_inflection(self, value):
+		self._inflectionPct = value
 
 	def _get_volume(self):
-		return int(self.dt_volume*100)
+		return self._volume
 
-	def _set_volume(self, volume):
-		val = volume/100
-		self.dt_volume = val
-		self.player.setVolume(all=val)
+	def _set_volume(self, value):
+		self._volume = value
+		if self._hasPlayerVolume():
+			self._player.setVolume(all=value / 100)
+
+	def _get_spf(self):
+		return self._paramToPercent(self._spf, self.minSPF, self.maxSPF)
+
+	def _set_spf(self, value):
+		self._spf = self._percentToParam(value, self.minSPF, self.maxSPF)
 
 	def _get_pauses(self):
 		return self._pauses
 
-	def _set_pauses(self, pauses):
-		if self._pauses==pauses: return
-		self._pauses = pauses
-
-	def _get_spf(self):
-		return self._paramToPercent(self.dt_spf, self.minSPF, self.maxSPF)
-
-	def _set_spf(self, spf):
-		val = self._percentToParam(spf, self.minSPF, self.maxSPF)
-		self.dt_spf = val
-		dectalk.TextToSpeechSpeak(self.handle, b"[:SPF %d]" % val, 1)
+	def _set_pauses(self, value):
+		self._pauses = value
 
 	def _get_voice(self):
 		return self._voice
 
-	def _set_voice(self, val):
-		self.dt_pitch = self._voices[val]["pitch"]
-		self.dt_inflection = self._voices[val]["inflection"]
-		self._voice = val
-		dectalk.TextToSpeechSpeak(self.handle, f"[:name {val[0].lower()}]".encode("latin-1"), 1)
+	def _set_voice(self, value):
+		if value in self._voices:
+			self._voice = value
 
 	def _get_availableVoices(self):
-		voices = OrderedDict()
-		for i, voice in self._voices.items():
-			voices[i] = synthDriverHandler.VoiceInfo(i, voice["name"])
-		return voices
-
-	def _onIndexReached(self, index):
-		synthDriverHandler.synthIndexReached.notify(synth=self, index=index)
-
-	def _onDoneSpeaking(self):
-		synthDriverHandler.synthDoneSpeaking.notify(synth=self)
+		return OrderedDict((k, synthDriverHandler.VoiceInfo(k, v[0])) for k, v in self._voices.items())

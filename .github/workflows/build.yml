@@ -134,6 +134,16 @@ jobs:
         shell: cmd
         run: devops\vs2022\dt_copyfiles.bat
 
+      - name: Build the NVDA add-on
+        shell: cmd
+        run: devops\vs2022\dt_nvda.bat
+
+      - name: Create NVDA add-on artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nvda-addon
+          path: dist/dectalk.nvda-addon
+
       - name: Create artifacts
         uses: actions/upload-artifact@v4
         with:
