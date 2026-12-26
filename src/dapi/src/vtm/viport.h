@@ -49,7 +49,11 @@
  * OS independent defines for VTM
  */
  
+#ifdef RATESPLIT
+#define  MAXIMUM_FRAME_SIZE  320   /* speed split: frames up to 4.5 times as long at 20 wpm */
+#else
 #define  MAXIMUM_FRAME_SIZE  100
+#endif
 #define  SAMPLE_RATE_INCREASE   0
 #define  SAMPLE_RATE_DECREASE   1
 #define  NO_SAMPLE_RATE_CHANGE  2

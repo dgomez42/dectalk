@@ -1,3 +1,4 @@
+#include "ratesplit.h"
 /* 
  ***********************************************************************
  *
@@ -1265,7 +1266,7 @@ stzapped:
 #if !defined(HLSYN) && !defined(CHANGES_AFTER_V43)
 #if defined ENGLISH_US || defined GERMAN
             /* Replace weak boundaries by stronger ones at slow rates */
-            if (pKsd_t->sprate <= 120)
+            if (RS_PHRASE(pKsd_t->sprate) <= 120)
             {
                 if (((pDph_t->symbols[n] & PVALUE) == VPSTART) || ((pDph_t->symbols[n] & PVALUE) == PPSTART))
                 {

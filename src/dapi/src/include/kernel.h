@@ -763,6 +763,7 @@ volatile int mtone_running; /* flag to hold flushes until we see them */
 #else  
 	short           last_voice;         /* used by API,VTM,PH */
 	short           sprate;             /* used by API,PH */
+	short           sprate_req;         /* RATESPLIT: the rate asked for; sprate is what the phonetics speak at */
 	short           uiCurrentSpeaker;	/* Current speaker,used by API,VTM*/
 	DWORD           dwLastPhoneme;      /* used by VTM,PH */
 	U32             uiSampleRate;		/* used by vtm,ph,cmd*/

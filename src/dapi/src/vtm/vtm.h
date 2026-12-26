@@ -26,7 +26,11 @@
 #if 0
 double SamplePeriod = 9.07029478458E-5;	 /* Later move this to Kernel_share_data*/
 
+#ifdef RATESPLIT
+#define  MAXIMUM_FRAME_SIZE  320   /* speed split: frames up to 4.5 times as long at 20 wpm */
+#else
 #define  MAXIMUM_FRAME_SIZE  100
+#endif
 
 #define  SAMPLE_RATE_INCREASE   0
 #define  SAMPLE_RATE_DECREASE   1

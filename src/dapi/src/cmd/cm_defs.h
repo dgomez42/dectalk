@@ -69,6 +69,13 @@
 #endif	/* ACCESS32 */
 
 #define  MAX_SPEAKING_RATE  600
+#include "ratesplit.h"
+#ifdef RATESPLIT
+#undef MIN_SPEAKING_RATE
+#undef MAX_SPEAKING_RATE
+#define MIN_SPEAKING_RATE RS_MIN
+#define MAX_SPEAKING_RATE RS_MAX
+#endif
 
 #define MIN_PERIOD_PAUSE	-420
 #define MAX_PERIOD_PAUSE	30000
@@ -342,4 +349,4 @@
 
 #define NWDTMF      10
 
-#endif  /* CMDEFSH */
+#endif  /* CMDEFSH */

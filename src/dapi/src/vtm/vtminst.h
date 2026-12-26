@@ -693,4 +693,4 @@ S16 rampdown;
 
 } VTM_T,*PVTM_T, **PPVTM_T;
 
-#endif				  /* End of #ifndef _VTM_INST_H */
+#endif				  /* End of #ifndef _VTM_INST_H */

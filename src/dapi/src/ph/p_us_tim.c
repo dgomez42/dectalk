@@ -1,3 +1,4 @@
+#include "ratesplit.h"
 /* 
  ***********************************************************************
  *
@@ -388,7 +389,7 @@ void us_phtiming(LPTTS_HANDLE_T phTTS)
 		/* Rule 3: Shortening of non-phrase-final syllabics (pp counted as phrase only at slow speaking rates) */
 		if (feasyllabiccur IS_PLUS)
 		{
-			if (((strucboucur < FVPNEXT) && (pKsd_t->sprate > 160))
+			if (((strucboucur < FVPNEXT) && (RS_PHRASE(pKsd_t->sprate) > 160))
  				|| (strucboucur < FPPNEXT))
 			{
 
@@ -1314,4 +1315,4 @@ break3:
 #endif
 		pDph_t->longcumdur += (pDphsettar->durxx * NSAMP_FRAME);	/* Cum dur in waveform samples     */
 	}	
-}
+}
