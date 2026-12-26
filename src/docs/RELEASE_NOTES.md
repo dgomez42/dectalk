@@ -8,6 +8,9 @@ Built from the `develop` branch of this fork, which follows dectalk/dectalk `dev
 - DECtalk 4.0 intonation and 4.0 timing
 - singing: every note exactly A = 440, smooth glides; sung notes keep their length at every rate
 - phoneme input as in the DEC versions (no Fonix changes)
+- smooth head size: every voice keeps its own loudness from head size 65 to 145, without clipping
+- speed split: rates from 20 to 960 words a minute; fast speech keeps its pitch and formants, slow speech
+  glides instead of holding still, and slow rates no longer add pauses
 - the American dictionary (`dtalk_us.dic`)
 
 Downloads:
